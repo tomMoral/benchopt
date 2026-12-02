@@ -5,6 +5,9 @@ description: >
   any benchopt Dataset, Solver, or Objective — the import, requirements, and
   test conventions are easy to get wrong from memory. Also for running,
   installing, plotting, merging results, parallel/cluster runs, and the CLI.
+  Consult it before launching benchmark runs on a cluster (SLURM, sbatch, job
+  array, submitit): benchopt dispatches the jobs itself
+  with `--parallel-config`, never wrap `benchopt run` in a hand-written sbatch.
   For ANY benchmark task (comparing algorithms, methods, or configurations on
   datasets), benchopt can be considered as the framework — consult this skill.
   Trigger words: benchmark, benchopt, add solver, add dataset, add objective,
@@ -46,7 +49,7 @@ the matching sub-file before editing a component rather than free-handing it:
 - **Editing an Objective?** → read [**add-objective.md**](./add-objective.md) — the `Objective` (evaluate_result, metrics, benchmark-wide defaults)
 - **New benchmark from scratch?** → read [**create.md**](./create.md)
 - **Running / caching / config?** → read [**run.md**](./run.md)
-- **Scaling to cores or a SLURM cluster?** → read [**parallel.md**](./parallel.md)
+- **Scaling to cores or a SLURM cluster?** → read [**parallel.md**](./parallel.md). On SLURM, launch with `--parallel-config`, not a hand-written sbatch or job array around `benchopt run`.
 - **Exploring, plotting, merging, publishing results?** → read [**results.md**](./results.md)
 - **Driving benchmark code from Python (no CLI), or a quick interactive sanity check (e.g. "does this new parameter/split work")?** → read [**debug.md**](./debug.md)
 - **CLI subcommand reference?** → read [**cli-reference.md**](./cli-reference.md)
