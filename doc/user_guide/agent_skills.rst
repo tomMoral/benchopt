@@ -50,6 +50,31 @@ from your project folder:
 
 `See what the agent will do <https://github.com/benchopt/benchopt/blob/main/benchopt/skills/using-benchopt/create.md>`_.
 
+Pointing agents to the skill
+----------------------------
+
+Agents do not always open a skill on their own: when a benchmark has scripts
+or results to copy, they tend to follow those instead. In a benchmark
+repository, ``sync-skills`` therefore also adds one line, starting with
+``:benchopt-skill:``, to ``AGENTS.md``, the instruction file most coding agents
+read at start-up. It tells them to open the skill before writing a component,
+launching runs or reading results, and re-running ``sync-skills`` updates it in
+place. ``sync-skills`` creates ``AGENTS.md`` if needed, and asks before adding
+the line to an existing one (``--yes`` skips the question).
+
+Claude Code does not read ``AGENTS.md`` yet, so ``sync-skills`` also adds an
+``@AGENTS.md`` import to ``CLAUDE.md`` (created if needed, and again with
+confirmation if it exists). Use ``--no-agents-md`` to skip both files, or
+``--no-claude`` to skip only the Claude Code ones.
+
+With ``--global``, neither file is touched, as global instruction files differ
+per agent and belong to you. ``sync-skills --global`` prints instead a line to
+add to your agent's global instructions (e.g. ``~/.claude/CLAUDE.md``,
+``~/.codex/AGENTS.md``)::
+
+    In a benchopt benchmark, when using the benchopt CLI, or in a file that
+    imports benchopt, invoke the `using-benchopt` skill before any task.
+
 Keeping the skill up to date
 ----------------------------
 

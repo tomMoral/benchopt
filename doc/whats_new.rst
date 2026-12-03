@@ -13,6 +13,12 @@ Version 1.10.1 -- in developement
 CLI
 ~~~
 
+- ``benchopt sync-skills`` adds a ``:benchopt-skill:`` line to the benchmark's
+  ``AGENTS.md``, and an ``@AGENTS.md`` import to ``CLAUDE.md``, so that coding
+  agents open the skill before writing components, launching runs or reading
+  results. Re-running it updates the line in place. See :ref:`agent_skills`.
+  By `Thomas Moreau`_
+
 - Group runs into fewer execution units with ``group_by`` (and optional
   intra-group parallelism via ``batch_n_jobs``) to reduce per-run overhead when
   running in parallel, by sharing setup across the runs of a batch. ``group_by``

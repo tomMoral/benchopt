@@ -31,6 +31,25 @@ AGENTS_SKILLS_DIR = Path(".agents") / "skills"
 # so we mirror the skill here via symlink (or copy as a fallback).
 CLAUDE_SKILLS_DIR = Path(".claude") / "skills"
 
+# Agents only reach for the skill when the repo tells them to, so a benchmark
+# gets one line in its AGENTS.md, found and updated through its prefix.
+AGENTS_PREFIX = ":benchopt-skill:"
+AGENTS_LINE = (
+    f"{AGENTS_PREFIX} This is a [benchopt](https://benchopt.github.io) "
+    "benchmark: before writing a Dataset, Solver or Objective, launching runs "
+    f"or reading results, invoke the `{SKILL_NAME}` skill and open its guide "
+    "for that task."
+)
+# Claude Code does not read AGENTS.md either (same issue), so CLAUDE.md
+# imports it.
+CLAUDE_IMPORT = "@AGENTS.md"
+# Global instruction files differ per agent and belong to the user: --global
+# only suggests this line.
+GLOBAL_LINE = (
+    "In a benchopt benchmark, when using the benchopt CLI, or in a file that "
+    f"imports benchopt, invoke the `{SKILL_NAME}` skill before any task."
+)
+
 
 def _source_skill():
     """Return the path to the packaged using-benchopt skill."""
@@ -87,6 +106,47 @@ def _link_or_copy(target, source, prefer_symlink=True):
         return "copy"
 
 
+def _confirm(path, change, yes):
+    return yes or click.confirm(f"{change} {path}?", default=True)
+
+
+def _sync_agents_md(base, yes):
+    """Add or update the benchopt line of ``AGENTS.md``."""
+    path = base / "AGENTS.md"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() \
+        else []
+    found = [i for i, ln in enumerate(lines) if ln.startswith(AGENTS_PREFIX)]
+    if found:
+        if lines[found[0]] == AGENTS_LINE:
+            return
+        lines[found[0]] = AGENTS_LINE
+        action = "Updated"
+    elif lines and not _confirm(path, "Add the benchopt line to", yes):
+        return
+    else:
+        action = "Added to" if lines else "Created"
+        lines += ["", AGENTS_LINE] if lines else [AGENTS_LINE]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    click.echo(f"{action} {colorify(str(path), BLUE)}")
+
+
+def _sync_claude_md(base, yes):
+    """Make ``CLAUDE.md`` import ``AGENTS.md``, for Claude Code."""
+    path = base / "CLAUDE.md"
+    if path.is_symlink() and path.resolve() == (base / "AGENTS.md").resolve():
+        return
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    if CLAUDE_IMPORT in text.split():
+        return
+    if text and not _confirm(path, f"Add {CLAUDE_IMPORT} to", yes):
+        return
+    path.write_text(
+        (text.rstrip("\n") + "\n\n" if text else "") + CLAUDE_IMPORT + "\n",
+        encoding="utf-8",
+    )
+    click.echo(f"Added {CLAUDE_IMPORT} to {colorify(str(path), BLUE)}")
+
+
 @click.group(name="Skills", help="Manage benchopt agent skills.")
 def skills():
     pass
@@ -105,9 +165,18 @@ def skills():
 )
 @click.option(
     "--no-claude", is_flag=True,
-    help="Do not create the .claude/skills mirror for Claude Code.",
+    help="Do not create the .claude/skills mirror nor the CLAUDE.md import "
+    "for Claude Code.",
 )
-def sync_skills(benchmark, global_, no_claude):
+@click.option(
+    "--no-agents-md", is_flag=True,
+    help="Do not add the benchopt line to the benchmark's AGENTS.md.",
+)
+@click.option(
+    "--yes", "-y", is_flag=True,
+    help="Edit an existing AGENTS.md or CLAUDE.md without asking.",
+)
+def sync_skills(benchmark, global_, no_claude, no_agents_md, yes):
     if global_ and benchmark != ".":
         raise click.UsageError(
             "Cannot use --global with a benchmark path argument."
@@ -133,5 +202,17 @@ def sync_skills(benchmark, global_, no_claude):
         click.echo(
             f"Claude mirror ({kind}) at {colorify(str(claude_dir), BLUE)}"
         )
+
+    if global_:
+        click.echo(
+            "Tip: agents open the skill more reliably when told to. Add this "
+            "line to the global instructions of your coding agent (e.g. "
+            "~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.pi/agent/AGENTS.md):"
+            f"\n  {GLOBAL_LINE}"
+        )
+    elif not no_agents_md:
+        _sync_agents_md(base, yes)
+        if not no_claude:
+            _sync_claude_md(base, yes)
 
     click.echo(colorify(f"{TICK} Done.", GREEN))

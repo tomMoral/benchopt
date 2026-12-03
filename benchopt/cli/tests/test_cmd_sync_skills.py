@@ -117,6 +117,95 @@ def test_sync_retargets_doc_version(tmp_path, monkeypatch):
     assert f"benchopt.github.io/{_doc_url_version()}/" in texts
 
 
+# --- AGENTS.md line and CLAUDE.md import ----------------------------------
+
+
+def test_sync_creates_agents_and_claude_md(tmp_path, monkeypatch):
+    from benchopt.cli.skills import AGENTS_LINE, CLAUDE_IMPORT
+    monkeypatch.chdir(tmp_path)
+    _sync()
+
+    assert (tmp_path / "AGENTS.md").read_text() == AGENTS_LINE + "\n"
+    assert (tmp_path / "CLAUDE.md").read_text() == CLAUDE_IMPORT + "\n"
+
+
+def test_sync_adds_then_updates_agents_line(tmp_path, monkeypatch):
+    from benchopt.cli.skills import AGENTS_LINE, AGENTS_PREFIX
+    monkeypatch.chdir(tmp_path)
+    agents_md = tmp_path / "AGENTS.md"
+    agents_md.write_text("# My notes\n\nKeep this.\n")
+    _sync(["--yes"])
+    assert agents_md.read_text() == (
+        f"# My notes\n\nKeep this.\n\n{AGENTS_LINE}\n"
+    )
+
+    # An outdated line is replaced in place, the rest of the file is kept.
+    agents_md.write_text(
+        f"# My notes\n{AGENTS_PREFIX} outdated text\nAfter the line.\n"
+    )
+    _sync()
+    assert agents_md.read_text() == (
+        f"# My notes\n{AGENTS_LINE}\nAfter the line.\n"
+    )
+
+
+def test_sync_agents_md_idempotent(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _sync()
+    first = (tmp_path / "AGENTS.md").read_text()
+    _sync()
+    assert (tmp_path / "AGENTS.md").read_text() == first
+    assert (tmp_path / "CLAUDE.md").read_text().count("@AGENTS.md") == 1
+
+
+def test_sync_asks_before_editing_user_files(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+    from benchopt.cli.skills import AGENTS_PREFIX
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "AGENTS.md").write_text("mine\n")
+    (tmp_path / "CLAUDE.md").write_text("also mine\n")
+
+    result = CliRunner().invoke(sync_skills, [], input="n\nn\n")
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "AGENTS.md").read_text() == "mine\n"
+    assert (tmp_path / "CLAUDE.md").read_text() == "also mine\n"
+
+    result = CliRunner().invoke(sync_skills, [], input="y\ny\n")
+    assert result.exit_code == 0, result.output
+    assert AGENTS_PREFIX in (tmp_path / "AGENTS.md").read_text()
+    assert (tmp_path / "CLAUDE.md").read_text() == (
+        "also mine\n\n@AGENTS.md\n"
+    )
+
+
+def test_sync_keeps_existing_claude_import(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "CLAUDE.md").write_text("Notes.\n@AGENTS.md\n")
+    _sync(["--yes"])
+    assert (tmp_path / "CLAUDE.md").read_text() == "Notes.\n@AGENTS.md\n"
+
+
+@pytest.mark.parametrize("flag", ["--no-agents-md", "--no-claude"])
+def test_sync_instruction_flags(tmp_path, monkeypatch, flag):
+    monkeypatch.chdir(tmp_path)
+    _sync([flag])
+    assert (tmp_path / "AGENTS.md").exists() == (flag == "--no-claude")
+    assert not (tmp_path / "CLAUDE.md").exists()
+
+
+def test_sync_global_suggests_instruction_line(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+    from benchopt.cli.skills import GLOBAL_LINE
+    monkeypatch.setattr(pathlib.Path, "home", classmethod(
+        lambda cls: tmp_path)
+    )
+    result = CliRunner().invoke(sync_skills, ["--global"])
+    assert result.exit_code == 0, result.output
+    assert GLOBAL_LINE in result.output
+    assert not (tmp_path / "AGENTS.md").exists()
+    assert not (tmp_path / "CLAUDE.md").exists()
+
+
 # --- Doc links in the packaged skill ---------------------------------------
 # Extract http(s) URLs, stopping at whitespace, markdown/quoting delimiters and
 # ``<>`` so template placeholders like ``https://github.com/<org>/<bench>`` are
