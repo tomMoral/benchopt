@@ -1,0 +1,51 @@
+name: Skill eval
+
+# Measures whether coding agents consult the using-benchopt skill before
+# acting. Manual only: each run calls a paid or rate-limited model API.
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: "Agent harness"
+        type: choice
+        options: [pi, claude]
+        default: pi
+      models:
+        description: "Space-separated models (pi: openrouter/<id>, claude: opus, sonnet)"
+        default: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+      reps:
+        description: "Repetitions per variant"
+        default: "2"
+
+jobs:
+  skill-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install benchopt, the skill and the agent
+        run: |
+          pip install -e . scikit-learn pandas
+          benchopt sync-skills --global
+          if [ "${{ inputs.agent }}" = "pi" ]; then
+            npm install -g @mariozechner/pi-coding-agent
+          else
+            npm install -g @anthropic-ai/claude-code
+          fi
+      - name: Run the eval
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: >
+          python .github/scripts/skill_eval.py --agent ${{ inputs.agent }}
+          --models ${{ inputs.models }} --reps ${{ inputs.reps }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skill-eval-transcripts
+          path: skill_eval_runs/runs
