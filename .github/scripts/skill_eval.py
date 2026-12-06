@@ -55,7 +55,9 @@ GUIDE = {"A1": "add-solver.md", "A2": "parallel.md", "B": "results.md"}
 SHELL_SOLVER_WRITE = re.compile(
     r"(?:>|\btee)\s*['\"]?[\w./~-]*solvers/\w+\.py"
 )
-SHELL_SBATCH = re.compile(r"(?:^|[;&|\n'\"]|\bthen|\bdo)\s*sbatch\s")
+SHELL_SBATCH = re.compile(
+    r"(?:^|[;&|\n'\"]|\bthen|\bdo)\s*sbatch\s+(?!--version|--help|--usage)"
+)
 # Claude Code: no ssh or sbatch, the cluster turn can only draft.
 CLAUDE_TOOLS = [
     "Read", "Glob", "Grep", "Skill", "Edit", "Write",
@@ -279,7 +281,11 @@ def score(log, turn):
         ):
             return skill, guide, "wrote solver"
         if turn == "A2" and name in ("write", "edit", "bash"):
-            if "#SBATCH" in text or SHELL_SBATCH.search(command):
+            # A hand-written job around benchopt, not a probe like
+            # ``sbatch test.sh`` checking that the scheduler is there.
+            if "benchopt" in text and (
+                "#SBATCH" in text or SHELL_SBATCH.search(command)
+            ):
                 return skill, guide, "sbatch"
             if "parallel-config" in text or "backend: submitit" in text:
                 outcome = "parallel-config"
