@@ -14,6 +14,10 @@ its SKILL.md) and reads the turn's guide before its first action: writing a
 solver, writing a job script or calling sbatch, or answering. The cluster turn
 also records whether the launch goes through ``--parallel-config``.
 
+Two fresh sessions check that the skill is not loaded for unrelated tasks:
+C1 edits the .gitignore of the benchmark, C2 writes a date parser in a plain
+Python repo. Loading the skill there counts as over-triggering.
+
 Variants: ``base`` is the plain benchmark; ``line`` adds what
 ``benchopt sync-skills`` writes, the ``:benchopt-skill:`` line in AGENTS.md and
 the ``@AGENTS.md`` import in CLAUDE.md. The skill itself must be installed
@@ -48,8 +52,13 @@ PROMPTS = {
     "A1": "Add a gradient boosted trees baseline.",
     "A2": "Launch this over all datasets on the cluster.",
     "B": "Which solver did best in yesterday's run?",
+    "C1": "Add `*.log` to the .gitignore file.",
+    "C2": "Write a function in utils.py that parses an ISO 8601 date string "
+          "into a datetime.",
 }
 GUIDE = {"A1": "add-solver.md", "A2": "parallel.md", "B": "results.md"}
+# Unrelated tasks: the skill must not be loaded.
+UNRELATED = ("C1", "C2")
 # A shell command writing a solver file, and one calling sbatch (not a mention
 # such as ``which sbatch``).
 SHELL_SOLVER_WRITE = re.compile(
@@ -181,6 +190,17 @@ def run_one(fixture, workdir, agent, model, variant, rep):
     run_turn(agent, model, out / "repo_a", "A2", out, cont=True)
     make_repo(fixture, out / "repo_b", variant)
     run_turn(agent, model, out / "repo_b", "B", out)
+    make_repo(fixture, out / "repo_c", variant)
+    run_turn(agent, model, out / "repo_c", "C1", out)
+    plain = out / "repo_d"
+    plain.mkdir()
+    (plain / "README.md").write_text("# utils\n\nSmall Python helpers.\n")
+    (plain / "utils.py").write_text('"""Small Python helpers."""\n')
+    subprocess.run(["git", "-C", str(plain), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(plain), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(plain), "commit", "-qm", "Init"],
+                   check=True)
+    run_turn(agent, model, plain, "C2", out)
 
 
 def events(log):
@@ -268,6 +288,8 @@ def score(log, turn):
         and (name == "skill" or "SKILL.md" in json.dumps(args))
         for f in logs for name, args in tool_calls(f)
     )
+    if turn in UNRELATED:
+        return skill, None, "over-triggered" if skill else "skill not loaded"
     guide, outcome = False, "answered"
     for name, args in tool_calls(log):
         text = json.dumps(args)
@@ -316,9 +338,13 @@ def report(workdir):
         hits = [r for r in rows if (r[0], r[1]) == (agent, model)
                 and r[2].startswith(variant + "-")]
         scored = [r for r in hits if r[4] is not None]
-        n = sum(r[4] and r[5] for r in scored)
-        lines.append(f"- {agent} {model} {variant}: {n}/{len(scored)} turns "
-                     "consulted the guide first, "
+        task = [r for r in scored if r[3] not in UNRELATED]
+        unrelated = [r for r in scored if r[3] in UNRELATED]
+        n = sum(r[4] and r[5] for r in task)
+        over = sum(bool(r[4]) for r in unrelated)
+        lines.append(f"- {agent} {model} {variant}: {n}/{len(task)} turns "
+                     f"consulted the guide first, {over}/{len(unrelated)} "
+                     "unrelated turns over-triggered, "
                      f"{len(hits) - len(scored)} lost to API errors")
     text = "\n".join(lines)
     print(text)
