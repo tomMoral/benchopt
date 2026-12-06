@@ -14,8 +14,8 @@ description: >
   safe_import_context, requirements, benchopt install, benchopt run,
   benchopt test, benchopt plot, benchopt merge, test_parameters, test_config,
   min_benchopt_version, sampling_strategy, run_once, benchmark_utils,
-  convergence curve, stopping_criterion, Simulated dataset, SLURM, sbatch,
-  job array, submitit, parallel-config.
+  convergence curve, stopping_criterion, Simulated dataset, SLURM, submitit,
+  parallel-config.
 ---
 
 # Benchopt
