@@ -62,6 +62,11 @@ launching runs or reading results, and re-running ``sync-skills`` updates it in
 place. ``sync-skills`` creates ``AGENTS.md`` if needed, and asks before adding
 the line to an existing one (``--yes`` skips the question).
 
+Smaller models may still go straight to the code without opening the skill.
+With such a model, load the skill explicitly at the start of the session:
+``/using-benchopt`` in Claude Code, ``/skill:using-benchopt`` in pi, or the
+equivalent skill command of your agent.
+
 Claude Code does not read ``AGENTS.md`` yet, so ``sync-skills`` also adds an
 ``@AGENTS.md`` import to ``CLAUDE.md`` (created if needed, and again with
 confirmation if it exists). Use ``--no-agents-md`` to skip both files, or
